@@ -26,7 +26,7 @@ Stop wondering where to watch your backlog. CineFind instantly checks where any 
 
 1. Clone the repository:
    ```bash
-   git clone [https://github.com/kaushal168/cinefind.git](https://github.com/kaushal168/cinefind.git)
+   git clone https://github.com/kaushal168/cinefind.git
    cd cinefind
    ```
 2. Install dependencies:

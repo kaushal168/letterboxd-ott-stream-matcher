@@ -26,8 +26,9 @@ export async function POST() {
 
     const views = Number(result.rows[0]?.views ?? 1);
     return NextResponse.json({ views });
-  } catch (error: any) {
-    console.error("View counter increment error:", error.message || error);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("View counter increment error:", message);
     return NextResponse.json({ error: "Failed to increment view counter" }, { status: 500 });
   }
 }
@@ -41,8 +42,9 @@ export async function GET() {
 
     const views = result.rows.length > 0 ? Number(result.rows[0].views) : 0;
     return NextResponse.json({ views });
-  } catch (error: any) {
-    console.error("View counter fetch error:", error.message || error);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("View counter fetch error:", message);
     return NextResponse.json({ views: 0 }, { status: 500 });
   }
 }

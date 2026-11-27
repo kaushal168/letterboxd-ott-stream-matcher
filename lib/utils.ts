@@ -1,16 +1,23 @@
 export const normalizeProvider = (name: string): string => {
   const lower = name.toLowerCase().trim();
-  
+
   // 1. Highly specific platform variants (USA / UK)
-  if (lower.includes("hbo") || lower.includes("max")) return "Max (HBO)";
+  if (
+    lower.includes("hbo") ||
+    ((lower === "max" || /^max(\s|$)/.test(lower) || lower.includes("max amazon channel")) &&
+      !lower.includes("cinemax") &&
+      !lower.includes("maxdome"))
+  ) {
+    return "Max (HBO)";
+  }
   if (lower.includes("paramount")) return "Paramount+";
-  if (lower.includes("amc")) return "AMC+";
+  if (lower === "amc" || /\bamc\+?\b/.test(lower)) return "AMC+";
   if (lower.includes("peacock")) return "Peacock";
   if (lower.includes("mgm")) return "MGM+";
   if (lower.includes("shudder")) return "Shudder";
   if (lower.includes("bfi player")) return "BFI Player";
   if (lower.includes("now tv")) return "Now TV";
-  
+
   // 2. Global / Broad Platforms
   if (lower.includes("prime video")) return "Amazon Prime Video";
   if (lower.includes("apple tv")) return "Apple TV";
@@ -20,11 +27,11 @@ export const normalizeProvider = (name: string): string => {
   if (lower.includes("roku")) return "The Roku Channel";
   if (lower.includes("mubi")) return "MUBI";
   if (lower.includes("crunchyroll")) return "Crunchyroll";
-  
+
   // 3. India Specific
   if (lower.includes("lionsgate")) return "Lionsgate Play";
   if (lower.includes("sony pictures") || lower.includes("sonypictures") || lower.includes("sony liv")) return "Sony LIV";
-  if (lower.includes("hotstar") || lower.includes("jio")) return "JioHotstar";
+  if (lower.includes("hotstar") || lower.includes("jiocinema") || lower.includes("jiohotstar")) return "JioHotstar";
 
   return name;
 };

@@ -13,13 +13,22 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://cinefind-ott.vercel.app"),
   title: "CineFind | Where to Watch",
-  description: "Instantly check OTT streaming availability in India for your Letterboxd lists, watchlists, and movie searches.",
-  keywords: ["Letterboxd", "Streaming", "India", "OTT", "Where to watch", "CineFind", "Movies"],
+  description:
+    "Instantly check global OTT streaming availability across India, USA, UK, Canada, Australia, and France for your Letterboxd lists, watchlists, and movie searches.",
+  keywords: ["Letterboxd", "Streaming", "OTT", "Where to watch", "CineFind", "Movies", "Watchlist"],
   openGraph: {
-    title: "CineFind",
-    description: "Check where any Letterboxd list / film is streaming in India instantly.",
+    title: "CineFind | Where to Watch",
+    description: "Check where any Letterboxd list, watchlist, or film is streaming across 6 regions instantly.",
+    url: "https://cinefind-ott.vercel.app",
+    siteName: "CineFind",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "CineFind | Where to Watch",
+    description: "Check where any Letterboxd list, watchlist, or film is streaming across 6 regions instantly.",
   },
 };
 
