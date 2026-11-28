@@ -22,6 +22,9 @@ export default function CommandPalette({ isOpen, items, onClose }: CommandPalett
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const listContainerRef = useRef<HTMLDivElement | null>(null);
+  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const navSourceRef = useRef<"keyboard" | "mouse">("keyboard");
 
   const normalizedQuery = query.trim().toLowerCase();
   const filteredItems = normalizedQuery
@@ -33,6 +36,8 @@ export default function CommandPalette({ isOpen, items, onClose }: CommandPalett
 
   const safeActiveIndex =
     filteredItems.length === 0 ? 0 : Math.min(activeIndex, filteredItems.length - 1);
+  const activeItem = filteredItems[safeActiveIndex];
+  const activeItemId = activeItem?.id ?? null;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -41,6 +46,18 @@ export default function CommandPalette({ isOpen, items, onClose }: CommandPalett
     }, 10);
     return () => clearTimeout(timer);
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !activeItemId || navSourceRef.current !== "keyboard") return;
+
+    if (safeActiveIndex === 0 && listContainerRef.current) {
+      listContainerRef.current.scrollTop = 0;
+      return;
+    }
+
+    const activeEl = itemRefs.current[activeItemId];
+    activeEl?.scrollIntoView({ block: "nearest" });
+  }, [isOpen, activeItemId, safeActiveIndex]);
 
   const handleClose = () => {
     setQuery("");
@@ -64,15 +81,16 @@ export default function CommandPalette({ isOpen, items, onClose }: CommandPalett
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActiveIndex((prev) => (prev + 1) % filteredItems.length);
+      navSourceRef.current = "keyboard";
+      setActiveIndex((safeActiveIndex + 1) % filteredItems.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActiveIndex((prev) => (prev - 1 + filteredItems.length) % filteredItems.length);
+      navSourceRef.current = "keyboard";
+      setActiveIndex((safeActiveIndex - 1 + filteredItems.length) % filteredItems.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const selected = filteredItems[safeActiveIndex];
-      if (selected) {
-        handleSelectItem(selected);
+      if (activeItem) {
+        handleSelectItem(activeItem);
       }
     }
   };
@@ -123,7 +141,7 @@ export default function CommandPalette({ isOpen, items, onClose }: CommandPalett
               </button>
             </div>
 
-            <div className="max-h-80 overflow-y-auto p-2">
+            <div ref={listContainerRef} className="max-h-80 overflow-y-auto p-2">
               {filteredItems.length === 0 ? (
                 <p className="text-center text-xs text-slate-500 dark:text-gray-400 py-8">
                   No matching commands.
@@ -144,8 +162,14 @@ export default function CommandPalette({ isOpen, items, onClose }: CommandPalett
                         return (
                           <button
                             key={item.id}
+                            ref={(el) => {
+                              itemRefs.current[item.id] = el;
+                            }}
                             type="button"
-                            onMouseEnter={() => setActiveIndex(globalIndex)}
+                            onMouseEnter={() => {
+                              navSourceRef.current = "mouse";
+                              setActiveIndex(globalIndex);
+                            }}
                             onClick={() => handleSelectItem(item)}
                             className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-xs sm:text-sm transition-colors ${
                               isActive
