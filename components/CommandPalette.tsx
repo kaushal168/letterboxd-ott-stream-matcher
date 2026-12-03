@@ -65,6 +65,21 @@ export default function CommandPalette({ isOpen, items, onClose }: CommandPalett
     onClose();
   };
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEscapeCapture = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setQuery("");
+        setActiveIndex(0);
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleEscapeCapture, true);
+    return () => window.removeEventListener("keydown", handleEscapeCapture, true);
+  }, [isOpen, onClose]);
+
   const handleSelectItem = (item: CommandItem) => {
     handleClose();
     item.onSelect();
@@ -73,6 +88,7 @@ export default function CommandPalette({ isOpen, items, onClose }: CommandPalett
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") {
       e.preventDefault();
+      e.stopPropagation();
       handleClose();
       return;
     }
@@ -81,14 +97,19 @@ export default function CommandPalette({ isOpen, items, onClose }: CommandPalett
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
+      e.stopPropagation();
       navSourceRef.current = "keyboard";
       setActiveIndex((safeActiveIndex + 1) % filteredItems.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
+      e.stopPropagation();
       navSourceRef.current = "keyboard";
       setActiveIndex((safeActiveIndex - 1 + filteredItems.length) % filteredItems.length);
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.stopPropagation();
     } else if (e.key === "Enter") {
       e.preventDefault();
+      e.stopPropagation();
       if (activeItem) {
         handleSelectItem(activeItem);
       }

@@ -1,6 +1,11 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import CineFindClient, { type InitialQueryState } from "@/components/CineFindClient";
-import { normalizeRegion } from "@/lib/constants";
+import {
+  DEFAULT_REGION,
+  detectRegionFromHeaders,
+  isSupportedRegion,
+} from "@/lib/constants";
 
 function firstString(value: string | string[] | undefined): string {
   if (Array.isArray(value)) return value[0] ?? "";
@@ -10,7 +15,15 @@ function firstString(value: string | string[] | undefined): string {
 async function CineFindWithSearchParams({
   searchParams,
 }: Pick<PageProps<"/">, "searchParams">) {
-  const params = await searchParams;
+  const [params, requestHeaders] = await Promise.all([searchParams, headers()]);
+
+  const rawRegionParam = firstString(params.region);
+  const hasExplicitRegion = isSupportedRegion(rawRegionParam);
+  const serverGeo = detectRegionFromHeaders(requestHeaders);
+
+  const resolvedInitialRegion = hasExplicitRegion
+    ? rawRegionParam.trim().toUpperCase()
+    : serverGeo.region ?? DEFAULT_REGION;
 
   const providersRaw = firstString(params.providers);
   const availabilityFilter: InitialQueryState["availabilityFilter"] =
@@ -21,7 +34,9 @@ async function CineFindWithSearchParams({
       : "all";
 
   const initialState: InitialQueryState = {
-    region: normalizeRegion(firstString(params.region)),
+    region: resolvedInitialRegion,
+    hasExplicitRegion,
+    hasServerGeo: serverGeo.hasCountryHeader,
     providers: providersRaw
       ? providersRaw
           .split(",")

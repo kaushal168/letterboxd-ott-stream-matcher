@@ -96,6 +96,9 @@ interface TmdbDetailApiResponse {
   episode_run_time?: number[];
   tagline?: string | null;
   imdb_id?: string | null;
+  external_ids?: {
+    imdb_id?: string | null;
+  };
   videos?: {
     results?: TmdbVideoResult[];
   };
@@ -536,7 +539,7 @@ export async function getMovieDetails(
   const mediaType = tmdbId < 0 ? "tv" : "movie";
   const actualId = Math.abs(tmdbId);
 
-  const url = `${TMDB_BASE_URL}/${mediaType}/${actualId}?api_key=${TMDB_API_KEY}&append_to_response=videos,watch/providers`;
+  const url = `${TMDB_BASE_URL}/${mediaType}/${actualId}?api_key=${TMDB_API_KEY}&append_to_response=videos,watch/providers,external_ids`;
   const res = await fetchWithRetry(url);
   if (!res.ok) return null;
 
@@ -583,7 +586,7 @@ export async function getMovieDetails(
     tagline: data.tagline || null,
     releaseDate,
     trailerKey: youtubeTrailer?.key ?? null,
-    imdbId: data.imdb_id ?? null,
+    imdbId: data.imdb_id ?? data.external_ids?.imdb_id ?? null,
     backdropUrl: data.backdrop_path ? `${TMDB_BACKDROP_BASE_URL}${data.backdrop_path}` : null,
   };
 }

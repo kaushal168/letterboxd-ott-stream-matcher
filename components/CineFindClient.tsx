@@ -8,13 +8,20 @@ import MovieModal from "@/components/MovieModal";
 import SubscriptionsModal from "@/components/SubscriptionsModal";
 import CommandPalette, { type CommandItem } from "@/components/CommandPalette";
 import { normalizeProvider, getLanguageName } from "@/lib/utils";
-import { REGIONS, SAMPLE_LISTS, normalizeRegion } from "@/lib/constants";
+import {
+  REGIONS,
+  SAMPLE_LISTS,
+  detectRegionFromTimeZone,
+  normalizeRegion,
+} from "@/lib/constants";
 import { runThemeTransition } from "@/lib/theme-transition";
 
 export type AvailabilityFilter = "all" | "streamable" | "unavailable";
 
 export interface InitialQueryState {
   region: string;
+  hasExplicitRegion: boolean;
+  hasServerGeo: boolean;
   providers: string[];
   availabilityFilter: AvailabilityFilter;
   useMySubscriptions: boolean;
@@ -139,6 +146,12 @@ function isAbortError(err: unknown): boolean {
   );
 }
 
+function pickRandomItem<T>(items: T[]): T | null {
+  if (items.length === 0) return null;
+  const randomIndex = Math.floor(Math.random() * items.length);
+  return items[randomIndex] ?? null;
+}
+
 export default function CineFindClient({ initialState }: { initialState: InitialQueryState }) {
   const hasPartyInit = Boolean(initialState.partyUrl1 && initialState.partyUrl2);
 
@@ -210,6 +223,7 @@ export default function CineFindClient({ initialState }: { initialState: Initial
   const abortControllerRef = useRef<AbortController | null>(null);
   const lastSourceRef = useRef<ActiveSource | null>(null);
   const hasRunInitialAutoLoad = useRef(false);
+  const hasUserSelectedRegionRef = useRef(false);
   const listInputRef = useRef<HTMLInputElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const regionMenuRef = useRef<HTMLDivElement | null>(null);
@@ -633,23 +647,37 @@ export default function CineFindClient({ initialState }: { initialState: Initial
     [scrapeAllPages]
   );
 
-  // Trigger initial fetch if page was opened with shareable query parameters
+  // Resolve fallback timezone region (when CDN geo headers are absent) and trigger initial fetch if opened with shareable query params
   useEffect(() => {
     if (hasRunInitialAutoLoad.current) return;
     hasRunInitialAutoLoad.current = true;
 
     const timer = setTimeout(() => {
+      const detectedTzRegion =
+        !initialState.hasExplicitRegion &&
+        !initialState.hasServerGeo &&
+        !hasUserSelectedRegionRef.current
+          ? detectRegionFromTimeZone()
+          : null;
+
+      const resolvedRegion = detectedTzRegion ?? initialState.region;
+
+      if (detectedTzRegion && !hasUserSelectedRegionRef.current) {
+        setSelectedRegion(detectedTzRegion);
+        setActiveRegion(detectedTzRegion);
+      }
+
       if (initialState.partyUrl1 && initialState.partyUrl2) {
         void runWatchParty(
           initialState.partyUrl1,
           initialState.partyUrl2,
-          initialState.region,
+          resolvedRegion,
           true
         );
       } else if (initialState.listUrl) {
-        void runListFetch(initialState.listUrl, initialState.region, true);
+        void runListFetch(initialState.listUrl, resolvedRegion, true);
       } else if (initialState.searchQuery) {
-        void runSearch(initialState.searchQuery, initialState.region, true);
+        void runSearch(initialState.searchQuery, resolvedRegion, true);
       }
     }, 0);
 
@@ -733,6 +761,7 @@ export default function CineFindClient({ initialState }: { initialState: Initial
 
   const handleRegionChange = (newRegion: string) => {
     const normalized = normalizeRegion(newRegion);
+    hasUserSelectedRegionRef.current = true;
     setSelectedRegion(normalized);
 
     const source = lastSourceRef.current;
@@ -863,10 +892,38 @@ export default function CineFindClient({ initialState }: { initialState: Initial
     if (filteredMovies.length === 0) return;
     const streamablePool = filteredMovies.filter((m) => (m.providers?.flatrate?.length || 0) > 0);
     const pool = streamablePool.length > 0 ? streamablePool : filteredMovies;
-    const randomIndex = Math.floor(Math.random() * pool.length);
-    setActiveModalMovie(pool[randomIndex]);
+    const picked = pickRandomItem(pool);
+    if (!picked) return;
+    setActiveModalMovie(picked);
     setIsRoulettePick(true);
   };
+
+  const activeModalIndex = activeModalMovie
+    ? (() => {
+        const exactIdx = filteredMovies.indexOf(activeModalMovie);
+        if (exactIdx !== -1) return exactIdx;
+        return filteredMovies.findIndex((m) => m.tmdbId === activeModalMovie.tmdbId);
+      })()
+    : -1;
+
+  const handleNavigateModal = (direction: "prev" | "next") => {
+    if (filteredMovies.length <= 1) return;
+
+    let nextIdx: number;
+    if (activeModalIndex === -1) {
+      nextIdx = direction === "next" ? 0 : filteredMovies.length - 1;
+    } else if (direction === "next") {
+      nextIdx = (activeModalIndex + 1) % filteredMovies.length;
+    } else {
+      nextIdx = (activeModalIndex - 1 + filteredMovies.length) % filteredMovies.length;
+    }
+
+    setIsRoulettePick(false);
+    setActiveModalMovie(filteredMovies[nextIdx]);
+  };
+
+  const handlePrevModal = () => handleNavigateModal("prev");
+  const handleNextModal = () => handleNavigateModal("next");
 
   const activeRegionLabel = REGIONS.find((r) => r.code === activeRegion)?.label || activeRegion;
   const hasAnyActiveFilter =
@@ -1620,7 +1677,12 @@ export default function CineFindClient({ initialState }: { initialState: Initial
           movie={activeModalMovie}
           activeRegion={activeRegion}
           activeRegionLabel={activeRegionLabel}
+          currentIndex={activeModalIndex}
+          totalCount={filteredMovies.length}
+          disableKeyboard={isPaletteOpen || isSubsModalOpen}
           isRoulettePick={isRoulettePick}
+          onPrev={handlePrevModal}
+          onNext={handleNextModal}
           onReroll={filteredMovies.length > 1 ? pickRandomMovie : undefined}
           onClose={() => {
             setActiveModalMovie(null);

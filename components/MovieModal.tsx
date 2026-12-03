@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { MovieDetails, MovieItem, StreamingProvider } from "@/types";
 import { getLanguageName, normalizeProvider } from "@/lib/utils";
@@ -9,7 +9,12 @@ interface MovieModalProps {
   movie: MovieItem | null;
   activeRegion: string;
   activeRegionLabel: string;
+  currentIndex?: number;
+  totalCount?: number;
+  disableKeyboard?: boolean;
   isRoulettePick?: boolean;
+  onPrev?: () => void;
+  onNext?: () => void;
   onReroll?: () => void;
   onClose: () => void;
 }
@@ -26,7 +31,12 @@ export default function MovieModal({
   movie,
   activeRegion,
   activeRegionLabel,
+  currentIndex = -1,
+  totalCount = 0,
+  disableKeyboard = false,
   isRoulettePick = false,
+  onPrev,
+  onNext,
   onReroll,
   onClose,
 }: MovieModalProps) {
@@ -35,8 +45,22 @@ export default function MovieModal({
     data: MovieDetails | null;
     done: boolean;
   } | null>(null);
+  const synopsisRef = useRef<HTMLParagraphElement | null>(null);
+  const handlersRef = useRef({ onClose, onPrev, onNext });
+
+  useEffect(() => {
+    handlersRef.current = { onClose, onPrev, onNext };
+  }, [onClose, onPrev, onNext]);
 
   const currentKey = movie ? `${movie.tmdbId}:${activeRegion}` : null;
+  const canNavigate = totalCount > 1 && Boolean(onPrev && onNext);
+  const displayPosition = currentIndex >= 0 ? String(currentIndex + 1) : "—";
+
+  useEffect(() => {
+    if (synopsisRef.current) {
+      synopsisRef.current.scrollTop = 0;
+    }
+  }, [currentKey]);
 
   useEffect(() => {
     if (!movie || !currentKey) return;
@@ -72,13 +96,38 @@ export default function MovieModal({
   }, [movie, activeRegion, currentKey]);
 
   useEffect(() => {
-    if (!movie) return;
+    if (!movie || disableKeyboard) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        handlersRef.current.onClose();
+        return;
+      }
+
+      // Preserve browser shortcuts (e.g. Alt+ArrowLeft back) and form editing controls
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.key === "ArrowLeft" && canNavigate) {
+        e.preventDefault();
+        handlersRef.current.onPrev?.();
+      } else if (e.key === "ArrowRight" && canNavigate) {
+        e.preventDefault();
+        handlersRef.current.onNext?.();
+      }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [movie, onClose]);
+  }, [movie, disableKeyboard, canNavigate]);
 
   const details = loadedState && loadedState.key === currentKey ? loadedState.data : null;
   const isLoadingDetails = Boolean(
@@ -90,21 +139,20 @@ export default function MovieModal({
     (v, i, a) => a.findIndex((t) => normalizeProvider(t.name) === normalizeProvider(v.name)) === i
   );
 
-  const mediaType = merged && merged.tmdbId < 0 ? "tv" : "movie";
-  const absTmdbId = merged ? Math.abs(merged.tmdbId) : 0;
-
-  const watchUrl =
-    merged?.providers?.link ||
-    (merged
-      ? `https://www.themoviedb.org/${mediaType}/${absTmdbId}/watch?locale=${activeRegion}`
-      : "#");
-
   const letterboxdUrl = merged?.letterboxdSlug
     ? `https://letterboxd.com/film/${merged.letterboxdSlug}/`
     : merged
     ? `https://letterboxd.com/search/${encodeURIComponent(
         merged.year ? `${merged.title} ${merged.year}` : merged.title
       )}/`
+    : "#";
+
+  const imdbUrl = details?.imdbId
+    ? `https://www.imdb.com/title/${details.imdbId}/`
+    : merged
+    ? `https://www.imdb.com/find/?q=${encodeURIComponent(
+        merged.year ? `${merged.title} ${merged.year}` : merged.title
+      )}`
     : "#";
 
   const trailerUrl = details?.trailerKey
@@ -256,7 +304,10 @@ export default function MovieModal({
                         <div className="h-3 bg-slate-200 dark:bg-gray-800 rounded w-5/6" />
                       </div>
                     ) : merged.overview ? (
-                      <p className="text-sm text-slate-600 dark:text-gray-300 leading-relaxed max-h-36 overflow-y-auto pr-1">
+                      <p
+                        ref={synopsisRef}
+                        className="text-sm text-slate-600 dark:text-gray-300 leading-relaxed max-h-36 overflow-y-auto pr-1"
+                      >
                         {merged.overview}
                       </p>
                     ) : (
@@ -300,31 +351,74 @@ export default function MovieModal({
                 )}
               </div>
 
-              <div className="mt-5 pt-4 border-t border-gray-200 dark:border-gray-800 flex flex-wrap items-center gap-2.5">
-                <a
-                  href={watchUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-sm"
-                >
-                  Open Watch Page ↗
-                </a>
-                <a
-                  href={letterboxdUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors shadow-sm"
-                >
-                  View on Letterboxd ↗
-                </a>
-                <a
-                  href={trailerUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-800 dark:text-gray-200 border border-gray-300 dark:border-gray-700 transition-colors"
-                >
-                  ▶ Watch Trailer
-                </a>
+              <div className="mt-5 pt-4 border-t border-gray-200 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <a
+                    href={letterboxdUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors shadow-sm"
+                  >
+                    View on Letterboxd ↗
+                  </a>
+                  <a
+                    href={imdbUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition-colors shadow-sm"
+                  >
+                    IMDb ↗
+                  </a>
+                  <a
+                    href={trailerUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-800 dark:text-gray-200 border border-gray-300 dark:border-gray-700 transition-colors"
+                  >
+                    ▶ Watch Trailer
+                  </a>
+                </div>
+
+                {canNavigate && (
+                  <div className="flex items-center gap-1.5 ml-auto">
+                    <button
+                      type="button"
+                      onClick={onPrev}
+                      aria-label="Previous movie (Left arrow)"
+                      title="Previous movie (←)"
+                      className="w-8 h-8 rounded-lg flex items-center justify-center border border-gray-300 dark:border-gray-700 bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-700 dark:text-gray-200 transition-colors cursor-pointer"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+                        <path
+                          fillRule="evenodd"
+                          d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                    </button>
+                    <span
+                      className="text-xs font-medium tabular-nums text-slate-500 dark:text-gray-400 px-1.5 select-none"
+                      aria-live="polite"
+                    >
+                      {displayPosition} / {totalCount}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onNext}
+                      aria-label="Next movie (Right arrow)"
+                      title="Next movie (→)"
+                      className="w-8 h-8 rounded-lg flex items-center justify-center border border-gray-300 dark:border-gray-700 bg-slate-100 dark:bg-gray-800 hover:bg-slate-200 dark:hover:bg-gray-700 text-slate-700 dark:text-gray-200 transition-colors cursor-pointer"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+                        <path
+                          fillRule="evenodd"
+                          d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </motion.div>
