@@ -37,11 +37,21 @@ export const metadata: Metadata = {
     url: "https://cinefind-ott.vercel.app",
     siteName: "CineFind",
     type: "website",
+    images: [
+      {
+        url: "/og",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "CineFind — Where to Watch Your Letterboxd Watchlist",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "CineFind | Where to Watch",
     description: "Check where any Letterboxd list, watchlist, or film is streaming across 6 regions instantly.",
+    images: ["/og"],
   },
 };
 

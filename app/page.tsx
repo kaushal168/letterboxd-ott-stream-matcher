@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import CineFindClient, { type InitialQueryState } from "@/components/CineFindClient";
 import {
@@ -6,10 +7,58 @@ import {
   detectRegionFromHeaders,
   isSupportedRegion,
 } from "@/lib/constants";
+import { resolveShareMetadata } from "@/lib/share-metadata";
 
 function firstString(value: string | string[] | undefined): string {
   if (Array.isArray(value)) return value[0] ?? "";
   return value ?? "";
+}
+
+export async function generateMetadata({
+  searchParams,
+}: Pick<PageProps<"/">, "searchParams">): Promise<Metadata> {
+  const params = await searchParams;
+  const meta = resolveShareMetadata({
+    url: firstString(params.url),
+    q: firstString(params.q),
+    p1: firstString(params.p1),
+    p2: firstString(params.p2),
+    region: firstString(params.region),
+    streamable: firstString(params.streamable),
+    unavailable: firstString(params.unavailable),
+    genre: firstString(params.genre),
+    lang: firstString(params.lang),
+  });
+
+  return {
+    title: meta.title,
+    description: meta.description,
+    alternates: {
+      canonical: meta.canonicalPath,
+    },
+    openGraph: {
+      title: meta.title,
+      description: meta.description,
+      url: meta.canonicalPath,
+      siteName: "CineFind",
+      type: "website",
+      images: [
+        {
+          url: meta.ogImagePath,
+          width: 1200,
+          height: 630,
+          type: "image/png",
+          alt: meta.title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: meta.title,
+      description: meta.description,
+      images: [meta.ogImagePath],
+    },
+  };
 }
 
 async function CineFindWithSearchParams({
