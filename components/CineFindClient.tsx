@@ -1613,15 +1613,6 @@ export default function CineFindClient({ initialState }: { initialState: Initial
                   >
                     ⌘K Quick Actions
                   </button>
-                  {isInstallVisible && (
-                    <button
-                      type="button"
-                      onClick={() => void triggerInstall()}
-                      className="px-3 py-1.5 rounded-full text-xs font-medium border bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/70 text-blue-700 dark:text-blue-300 hover:border-blue-500 transition-colors"
-                    >
-                      📲 Add to Home Screen
-                    </button>
-                  )}
                 </div>
               </div>
             </div>
