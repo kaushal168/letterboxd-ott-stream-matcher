@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -12,12 +12,25 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
+    { media: "(prefers-color-scheme: dark)", color: "#030712" },
+  ],
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://cinefind-ott.vercel.app"),
+  applicationName: "CineFind",
   title: "CineFind | Where to Watch",
   description:
     "Instantly check global OTT streaming availability across India, USA, UK, Canada, Australia, and France for your Letterboxd lists, watchlists, and movie searches.",
   keywords: ["Letterboxd", "Streaming", "OTT", "Where to watch", "CineFind", "Movies", "Watchlist"],
+  appleWebApp: {
+    capable: true,
+    title: "CineFind",
+    statusBarStyle: "default",
+  },
   openGraph: {
     title: "CineFind | Where to Watch",
     description: "Check where any Letterboxd list, watchlist, or film is streaming across 6 regions instantly.",

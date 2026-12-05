@@ -7,6 +7,10 @@ import SpotlightCard from "@/components/SpotlightCard";
 import MovieModal from "@/components/MovieModal";
 import SubscriptionsModal from "@/components/SubscriptionsModal";
 import CommandPalette, { type CommandItem } from "@/components/CommandPalette";
+import {
+  InstallGuideModal,
+  useMobileInstall,
+} from "@/components/MobileInstallPrompt";
 import { normalizeProvider, getLanguageName } from "@/lib/utils";
 import {
   REGIONS,
@@ -194,6 +198,14 @@ export default function CineFindClient({ initialState }: { initialState: Initial
   const [isRoulettePick, setIsRoulettePick] = useState(false);
 
   const [viewCount, setViewCount] = useState<number | null>(null);
+
+  const {
+    isInstallVisible,
+    browserHint,
+    isGuideOpen: isInstallGuideOpen,
+    closeGuide: closeInstallGuide,
+    triggerInstall,
+  } = useMobileInstall();
 
   const themeValue = useSyncExternalStore(
     subscribeLocalStorage,
@@ -1601,6 +1613,15 @@ export default function CineFindClient({ initialState }: { initialState: Initial
                   >
                     ⌘K Quick Actions
                   </button>
+                  {isInstallVisible && (
+                    <button
+                      type="button"
+                      onClick={() => void triggerInstall()}
+                      className="px-3 py-1.5 rounded-full text-xs font-medium border bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/70 text-blue-700 dark:text-blue-300 hover:border-blue-500 transition-colors"
+                    >
+                      📲 Add to Home Screen
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -1641,13 +1662,22 @@ export default function CineFindClient({ initialState }: { initialState: Initial
 
         <footer className="relative z-20 border-t p-6 backdrop-blur-md mt-auto shrink-0 transition-colors duration-300 bg-white/80 dark:bg-gray-950/80 border-gray-200 dark:border-gray-800">
           <div className="max-w-[1800px] mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-slate-500 dark:text-gray-500">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
               <p>© 2026 CineFind.</p>
               {viewCount !== null && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-gray-400 border border-slate-200 dark:border-gray-700/60 transition-colors">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
                   {viewCount.toLocaleString("en-IN")} views
                 </span>
+              )}
+              {isInstallVisible && (
+                <button
+                  type="button"
+                  onClick={() => void triggerInstall()}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/70 hover:border-blue-500 transition-colors"
+                >
+                  📲 Add to Home Screen
+                </button>
               )}
               <button
                 type="button"
@@ -1679,7 +1709,7 @@ export default function CineFindClient({ initialState }: { initialState: Initial
           activeRegionLabel={activeRegionLabel}
           currentIndex={activeModalIndex}
           totalCount={filteredMovies.length}
-          disableKeyboard={isPaletteOpen || isSubsModalOpen}
+          disableKeyboard={isPaletteOpen || isSubsModalOpen || isInstallGuideOpen}
           isRoulettePick={isRoulettePick}
           onPrev={handlePrevModal}
           onNext={handleNextModal}
@@ -1703,6 +1733,12 @@ export default function CineFindClient({ initialState }: { initialState: Initial
           isOpen={isPaletteOpen}
           items={commandItems}
           onClose={() => setIsPaletteOpen(false)}
+        />
+
+        <InstallGuideModal
+          isOpen={isInstallGuideOpen}
+          browserHint={browserHint}
+          onClose={closeInstallGuide}
         />
       </div>
     </div>
